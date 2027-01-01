@@ -93,7 +93,7 @@ All JS logic lives in a single `<script>` block at the bottom of `index.html`:
 
 ## Project media
 
-- Featured thumbnails: `images/iskothumb.png`, `images/mukhafaceyoga.jpeg`; earlier projects use `images/thumbs/*.jpg`.
+- Featured thumbnails: `images/iskostudio.jpg`, `images/mukhafaceyoga.jpg` (homepage screenshots, 1440×900 viewport at 2× saved as 2000×1250 JPEG q82, cookie banners declined); earlier projects use `images/thumbs/*.jpg`.
 - Lightbox previews for the screen recordings are animated WebP in `images/previews/` (converted from the GIFs in `images/fulls/`, ~157 MB → ~20 MB). PHP and UI/UX still use their original GIFs because those were already small.
 - To convert a new recording: `ffmpeg -i in.gif -vf "fps=8,scale='min(960,iw)':-2:flags=lanczos" -c:v libwebp -lossless 0 -q:v 50 -compression_level 6 -loop 0 -an out.webp`
 
