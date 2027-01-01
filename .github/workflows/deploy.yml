@@ -1,0 +1,74 @@
+# Checks the site on every pull request, and on main stamps the dates and deploys it.
+# Date stamping needs Settings -> Pages -> Source set to "GitHub Actions". Until then the
+# site keeps deploying straight from the branch and this workflow only runs the checks.
+name: Check and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7 0 1 * *" # 00:07 UTC on the 1st of each month, so the year rolls over on 1 January
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.mode.outputs.pages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, for "last changed" dates
+
+      - name: Check the HTML
+        run: npx --yes html-validate@9 -c .github/html-validate.json index.html status-board.html 404.html
+
+      - name: Check local files and stamp dates
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node .github/scripts/build.mjs --check
+          else
+            node .github/scripts/build.mjs
+          fi
+
+      - name: Is Pages set to deploy from GitHub Actions?
+        id: mode
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || echo unknown)
+          if [ "$type" = "workflow" ]; then
+            echo "pages=actions" >> "$GITHUB_OUTPUT"
+          else
+            echo "pages=branch" >> "$GITHUB_OUTPUT"
+            echo "::notice::Pages deploys from the branch ($type), so dates aren't stamped. Set Settings -> Pages -> Source to GitHub Actions to turn it on."
+          fi
+
+      - name: Package the site
+        if: steps.mode.outputs.pages == 'actions'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages == 'actions'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

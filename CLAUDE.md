@@ -10,7 +10,7 @@ Static personal portfolio site for Bruce Baldomero (brucebaldomero.com). Built o
 
 ## No Build Process
 
-There are no npm packages, no bundler, no compilation step. Open `index.html` directly in a browser to develop. The SASS files in `assets/sass/` are source references for the base template only — they are **not compiled on deploy**. `assets/css/main.css` is already the compiled output and is committed to git.
+There are no npm packages, no bundler, no compilation step (the deploy workflow only stamps dates; see Automation). Open `index.html` directly in a browser to develop. The SASS files in `assets/sass/` are source references for the base template only — they are **not compiled on deploy**. `assets/css/main.css` is already the compiled output and is committed to git.
 
 ## Deployment
 
@@ -19,6 +19,22 @@ GitHub Pages serves from `main` branch root. `CNAME` sets the custom domain to `
 `404.html` is GitHub Pages' not-found page: it is served at any missing address, so every path in it is root-relative (`/assets/...`, `/images/...`).
 
 **Always ask the user before merging anything to `main`.**
+
+## Automation (`.github/`)
+
+Everything that would otherwise go stale updates itself:
+
+| What | How | When |
+|---|---|---|
+| Footer year, "3+ years" tile | Page JS (`.copyright-year`, `[data-years-since]`) | Every visit |
+| Sitemap `lastmod`, JSON-LD `dateModified`, no-JS year/years fallbacks | `workflows/deploy.yml` runs `scripts/build.mjs` (dates from `git log`), then deploys | Every push to `main`, and the 1st of each month |
+| ISKO / Mukha screenshots | `workflows/screenshots.yml` runs `scripts/screenshots.mjs`; opens a PR only if a site visibly changed (>1% of pixels) | 2nd of each month |
+| Broken links, HTTPS certificates (apex + www, ISKO, Mukha) | `workflows/health.yml` runs `scripts/health.mjs`; opens an issue on problems, closes it when clear | Mondays |
+
+- Pull requests run the same checks without deploying: `html-validate` (config `.github/html-validate.json`) and `build.mjs --check` (every local file a page uses must exist).
+- Date stamping only deploys when **Settings → Pages → Source** is **GitHub Actions**; while it's "Deploy from a branch" the workflow just checks and the site deploys as before. Don't hand-edit dates the build stamps.
+- The screenshot PR needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
+- Run any of them by hand from the Actions tab (Run workflow). Test scripts locally: `node .github/scripts/build.mjs --check`, `node .github/scripts/health.mjs` (certificate results are only real on GitHub's runners; a proxied sandbox re-signs TLS).
 
 ## CSS Architecture
 
@@ -119,8 +135,8 @@ The burger menu (`#burger-btn` + `#burger-menu`) replaces both the sidebar nav a
 
 ## Search and social sharing
 
-- Each page's `<head>` has a title, description (keep under ~155 characters), canonical URL, Open Graph + X/Twitter tags with image size and alt text, and JSON-LD structured data (`Person` + `WebSite`/`ProfilePage` on the home page; `Person` + `Article` + `BreadcrumbList` on case studies). When a page's content changes, update its description and the JSON-LD `dateModified`.
-- `robots.txt` allows everything except the image-source pages; `sitemap.xml` lists the home page and each case study (update `lastmod` when they change, add new case studies here).
+- Each page's `<head>` has a title, description (keep under ~155 characters), canonical URL, Open Graph + X/Twitter tags with image size and alt text, and JSON-LD structured data (`Person` + `WebSite`/`ProfilePage` on the home page; `Person` + `Article` + `BreadcrumbList` on case studies). When a page's content changes, update its description; the JSON-LD `dateModified` is stamped by the deploy workflow.
+- `robots.txt` allows everything except the image-source pages; `sitemap.xml` lists the home page and each case study (add new case studies here, with a `<lastmod>`; the deploy workflow keeps the dates current).
 - Share images are 1200×630: `images/share-home.jpg` and `images/share-status-board.jpg`, rendered from `share-cards.html` (one `<section class="card">` per page, `noindex`). To regenerate:
 
 ```bash
