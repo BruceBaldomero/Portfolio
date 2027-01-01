@@ -1,0 +1,42 @@
+# Every Monday, checks every external link on the site and the HTTPS certificates of
+# brucebaldomero.com (with and without www), iskostudio.com and mukhafaceyoga.com.
+# Problems open a GitHub issue (which emails you); the issue closes itself once a check passes.
+name: Site health
+
+on:
+  schedule:
+    - cron: "41 7 * * 1" # 07:41 UTC every Monday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check links and certificates
+        id: health
+        continue-on-error: true
+        run: node .github/scripts/health.mjs
+
+      - name: Open, update or close the health issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.health.outcome }}
+        run: |
+          title="Site health: problems found"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ "$OUTCOME" = "failure" ]; then
+            [ -f health-report.md ] || echo "The health check itself failed to run. See the workflow log." > health-report.md
+            if [ -n "$open" ]; then
+              gh issue edit "$open" --body-file health-report.md   # update quietly: one email per problem, not per week
+            else
+              gh issue create --title "$title" --body-file health-report.md
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "All clear: every link and certificate passed on $(date -u +%F)."
+          fi

@@ -6,23 +6,41 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Static personal portfolio site for Bruce Baldomero (brucebaldomero.com). Built on the Strata template by HTML5 UP (CCA 3.0), heavily customised with 600+ lines of additional CSS. No build step — files are served as-is via GitHub Pages.
 
-**Stack:** HTML5 · CSS3 (custom properties) · Vanilla JS + jQuery · Font Awesome 6 · DM Sans / DM Mono (Google Fonts) · Formspree (contact form)
+**Stack:** HTML5 · CSS3 (custom properties) · Vanilla JS + jQuery 3.6 · Font Awesome 5.15 (local, `assets/css/fontawesome-all.min.css`) · DM Sans / DM Mono (Google Fonts) · Formspree (contact form)
 
 ## No Build Process
 
-There are no npm packages, no bundler, no compilation step. Open `index.html` directly in a browser to develop. The SASS files in `assets/sass/` are source references for the base template only — they are **not compiled on deploy**. `assets/css/main.css` is already the compiled output and is committed to git.
+There are no npm packages, no bundler, no compilation step (the deploy workflow only stamps dates; see Automation). Open `index.html` directly in a browser to develop. The SASS files in `assets/sass/` are source references for the base template only — they are **not compiled on deploy**. `assets/css/main.css` is already the compiled output and is committed to git.
 
 ## Deployment
 
 GitHub Pages serves from `main` branch root. `CNAME` sets the custom domain to `brucebaldomero.com`. Merging to `main` = live on the site within ~1 minute.
 
+`404.html` is GitHub Pages' not-found page: it is served at any missing address, so every path in it is root-relative (`/assets/...`, `/images/...`).
+
 **Always ask the user before merging anything to `main`.**
+
+## Automation (`.github/`)
+
+Everything that would otherwise go stale updates itself:
+
+| What | How | When |
+|---|---|---|
+| Footer year, "3+ years" tile | Page JS (`.copyright-year`, `[data-years-since]`) | Every visit |
+| Sitemap `lastmod`, JSON-LD `dateModified`, no-JS year/years fallbacks | `workflows/deploy.yml` runs `scripts/build.mjs` (dates from `git log`), then deploys | Every push to `main`, and the 1st of each month |
+| ISKO / Mukha screenshots | `workflows/screenshots.yml` runs `scripts/screenshots.mjs`; opens a PR only if a site visibly changed (>1% of pixels) | 2nd of each month |
+| Broken links, HTTPS certificates (apex + www, ISKO, Mukha) | `workflows/health.yml` runs `scripts/health.mjs`; opens an issue on problems, closes it when clear | Mondays |
+
+- Pull requests run the same checks without deploying: `html-validate` (config `.github/html-validate.json`) and `build.mjs --check` (every local file a page uses must exist).
+- Date stamping only deploys when **Settings → Pages → Source** is **GitHub Actions**; while it's "Deploy from a branch" the workflow just checks and the site deploys as before. Don't hand-edit dates the build stamps.
+- The screenshot PR needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
+- Run any of them by hand from the Actions tab (Run workflow). Test scripts locally: `node .github/scripts/build.mjs --check`, `node .github/scripts/health.mjs` (certificate results are only real on GitHub's runners; a proxied sandbox re-signs TLS).
 
 ## CSS Architecture
 
 Two CSS files load in order:
 
-1. **`assets/css/main.css`** — Compiled base template. Do not edit directly. Contains breakpoint system, layout, and the dark/light theme toggle button.
+1. **`assets/css/main.css`** — Compiled base template. Do not edit directly. (One deliberate exception: its two unused Google Fonts `@import`s, Source Sans Pro and Roboto, were removed in January 2027 because they blocked rendering.) Contains breakpoint system, layout, and the dark/light theme toggle button.
 2. **`assets/css/custom.css`** — All custom work goes here. Loads last so it overrides the base.
 
 ### Design Tokens (defined in `custom.css` `:root`)
@@ -88,12 +106,15 @@ All JS logic lives in a single `<script>` block at the bottom of `index.html`:
 - **Nav active state** — Second `IntersectionObserver` tracks which section is in view and syncs `.active` class on both `.nav-tab` (desktop) and `.burger-nav-tab` (mobile) elements.
 - **Burger menu** — Toggle `.open` on `#burger-btn` and `#burger-menu`; close on outside click or nav link click. `closeBurger()` is a named function (hoisted) so it's callable from the theme toggle handler above it.
 - **Lightbox thumbnails** — poptrox removes the `href` from `#two .work-item a.image`, so on load they get `role="button"`, `tabindex="0"`, an aria-label and Enter/Space handling (keyboard users can open previews).
+- **Footer year / years at work** — `.copyright-year` is set to the current year; `[data-years-since]` (the "3+ years" tile) shows whole years since that date. The HTML holds fallbacks for no-JS.
+- **Burger menu** is `inert` while closed (keeps hidden links out of the tab order); Escape closes it.
 - **Live QA checks** — `#run-checks` runs eight real checks against the page (one h1, alt text, link targets, noopener, labelled fields, overflow, body contrast, load time) and reports pass/fail per row. Keep the page passing them.
 - **Smooth scroll** — Intercepts clicks on all nav tabs and scrolls to the target section (instant under reduced motion).
 
 ## Project media
 
-- Featured thumbnails: `images/iskothumb.png`, `images/mukhafaceyoga.jpeg`; earlier projects use `images/thumbs/*.jpg`.
+- Sidebar avatar: `images/avatar.jpg` (320×320, ~28 KB). The full-size `images/2avatar_bruce.JPEG` is kept for JSON-LD and the share cards.
+- Featured thumbnails: `images/iskostudio.jpg`, `images/mukhafaceyoga.jpg` (homepage screenshots, 1440×900 viewport at 2× saved as 2000×1250 JPEG q82, cookie banners declined); earlier projects use `images/thumbs/*.jpg`.
 - Lightbox previews for the screen recordings are animated WebP in `images/previews/` (converted from the GIFs in `images/fulls/`, ~157 MB → ~20 MB). PHP and UI/UX still use their original GIFs because those were already small.
 - To convert a new recording: `ffmpeg -i in.gif -vf "fps=8,scale='min(960,iw)':-2:flags=lanczos" -c:v libwebp -lossless 0 -q:v 50 -compression_level 6 -loop 0 -an out.webp`
 
@@ -114,8 +135,8 @@ The burger menu (`#burger-btn` + `#burger-menu`) replaces both the sidebar nav a
 
 ## Search and social sharing
 
-- Each page's `<head>` has a title, description (keep under ~155 characters), canonical URL, Open Graph + X/Twitter tags with image size and alt text, and JSON-LD structured data (`Person` + `WebSite`/`ProfilePage` on the home page; `Person` + `Article` + `BreadcrumbList` on case studies). When a page's content changes, update its description and the JSON-LD `dateModified`.
-- `robots.txt` allows everything except the image-source pages; `sitemap.xml` lists the home page and each case study (update `lastmod` when they change, add new case studies here).
+- Each page's `<head>` has a title, description (keep under ~155 characters), canonical URL, Open Graph + X/Twitter tags with image size and alt text, and JSON-LD structured data (`Person` + `WebSite`/`ProfilePage` on the home page; `Person` + `Article` + `BreadcrumbList` on case studies). When a page's content changes, update its description; the JSON-LD `dateModified` is stamped by the deploy workflow.
+- `robots.txt` allows everything except the image-source pages; `sitemap.xml` lists the home page and each case study (add new case studies here, with a `<lastmod>`; the deploy workflow keeps the dates current).
 - Share images are 1200×630: `images/share-home.jpg` and `images/share-status-board.jpg`, rendered from `share-cards.html` (one `<section class="card">` per page, `noindex`). To regenerate:
 
 ```bash
@@ -146,13 +167,14 @@ const { chromium } = require('playwright');
 
 ```bash
 node -e "
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setViewportSize({ width: 1584, height: 396 });
-  await page.goto('file:///home/user/Portfolio/linkedin-banner.html');
-  await page.waitForTimeout(1500);
+  await page.goto('file:///home/user/Portfolio/linkedin-banner.html', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready); // wait for DM Mono, or it renders in a fallback font
+  await page.waitForTimeout(800);
   await page.screenshot({ path: '/home/user/Portfolio/linkedin-banner.png', clip: { x:0, y:0, width:1584, height:396 } });
   await browser.close();
 })();

@@ -492,6 +492,7 @@
 		#footer .icons li a:hover { transform: translateY(-2px); color: var(--side-active-ink) !important; }
 	}
 	.image.avatar { border-radius: 50%; border: 2px solid var(--side-active-line); transition: border-color 0.3s ease; }
+	.image.avatar img { height: auto; aspect-ratio: 1; display: block; }
 	@media (hover: hover) and (pointer: fine) {
 		.image.avatar:hover { border-color: var(--side-active-ink); }
 	}

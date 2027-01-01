@@ -1,0 +1,46 @@
+# Once a month, re-shoots the ISKO Studio and Mukha Face Yoga homepages. If either site has
+# visibly changed, it opens a pull request with the new images for approval (nothing goes live on its own).
+# Needs Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull requests".
+name: Refresh project screenshots
+
+on:
+  schedule:
+    - cron: "23 9 2 * *" # 09:23 UTC on the 2nd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+
+      - name: Take screenshots
+        id: shots
+        run: node .github/scripts/screenshots.mjs
+
+      - name: Open a pull request
+        if: steps.shots.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=auto/project-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add images/iskostudio.jpg images/mukhafaceyoga.jpg
+          git commit -m "Refresh ISKO Studio and Mukha Face Yoga screenshots"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --base main --head "$branch" \
+              --title "Refresh project screenshots" \
+              --body "The monthly check found that iskostudio.com or mukhafaceyoga.com has visibly changed, so the Projects screenshots were re-taken (cookie banners declined, Mukha's dated booking notice hidden). Look at the images in the Files tab, then merge to put them live."
+          fi
