@@ -526,6 +526,7 @@
 		text-align: center;
 		backdrop-filter: blur(8px);
 		-webkit-backdrop-filter: blur(8px);
+		box-sizing: border-box; /* padding inside the 100% width, or the text runs off narrow screens */
 	}
 
 	/* ── Contact ──────────────────────────────────────────────── */
@@ -1128,9 +1129,11 @@
 		.work-row .proj-links { grid-column: 2; justify-content: flex-start; }
 	}
 
-	/* Projects — 1 col on mobile */
+	/* Projects — 1 col on mobile; lightbox caption sits under the image instead of covering it */
 	@media screen and (max-width: 736px) {
 		.work-item { margin-bottom: 2rem; }
+		.poptrox-popup { padding-bottom: 0 !important; }
+		.poptrox-popup .caption { position: static; }
 	}
 
 	/* Contact form grid — stack on small */
