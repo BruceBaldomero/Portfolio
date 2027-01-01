@@ -40,7 +40,7 @@ Everything that would otherwise go stale updates itself:
 
 Two CSS files load in order:
 
-1. **`assets/css/main.css`** — Compiled base template. Do not edit directly. Contains breakpoint system, layout, and the dark/light theme toggle button.
+1. **`assets/css/main.css`** — Compiled base template. Do not edit directly. (One deliberate exception: its two unused Google Fonts `@import`s, Source Sans Pro and Roboto, were removed in January 2027 because they blocked rendering.) Contains breakpoint system, layout, and the dark/light theme toggle button.
 2. **`assets/css/custom.css`** — All custom work goes here. Loads last so it overrides the base.
 
 ### Design Tokens (defined in `custom.css` `:root`)
