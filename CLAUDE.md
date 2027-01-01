@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Static personal portfolio site for Bruce Baldomero (brucebaldomero.com). Built on the Strata template by HTML5 UP (CCA 3.0), heavily customised with 600+ lines of additional CSS. No build step — files are served as-is via GitHub Pages.
 
-**Stack:** HTML5 · CSS3 (custom properties) · Vanilla JS + jQuery · Font Awesome 6 · DM Sans / DM Mono (Google Fonts) · Formspree (contact form)
+**Stack:** HTML5 · CSS3 (custom properties) · Vanilla JS + jQuery 3.6 · Font Awesome 5.15 (local, `assets/css/fontawesome-all.min.css`) · DM Sans / DM Mono (Google Fonts) · Formspree (contact form)
 
 ## No Build Process
 
@@ -15,6 +15,8 @@ There are no npm packages, no bundler, no compilation step. Open `index.html` di
 ## Deployment
 
 GitHub Pages serves from `main` branch root. `CNAME` sets the custom domain to `brucebaldomero.com`. Merging to `main` = live on the site within ~1 minute.
+
+`404.html` is GitHub Pages' not-found page: it is served at any missing address, so every path in it is root-relative (`/assets/...`, `/images/...`).
 
 **Always ask the user before merging anything to `main`.**
 
@@ -88,11 +90,14 @@ All JS logic lives in a single `<script>` block at the bottom of `index.html`:
 - **Nav active state** — Second `IntersectionObserver` tracks which section is in view and syncs `.active` class on both `.nav-tab` (desktop) and `.burger-nav-tab` (mobile) elements.
 - **Burger menu** — Toggle `.open` on `#burger-btn` and `#burger-menu`; close on outside click or nav link click. `closeBurger()` is a named function (hoisted) so it's callable from the theme toggle handler above it.
 - **Lightbox thumbnails** — poptrox removes the `href` from `#two .work-item a.image`, so on load they get `role="button"`, `tabindex="0"`, an aria-label and Enter/Space handling (keyboard users can open previews).
+- **Footer year / years at work** — `.copyright-year` is set to the current year; `[data-years-since]` (the "3+ years" tile) shows whole years since that date. The HTML holds fallbacks for no-JS.
+- **Burger menu** is `inert` while closed (keeps hidden links out of the tab order); Escape closes it.
 - **Live QA checks** — `#run-checks` runs eight real checks against the page (one h1, alt text, link targets, noopener, labelled fields, overflow, body contrast, load time) and reports pass/fail per row. Keep the page passing them.
 - **Smooth scroll** — Intercepts clicks on all nav tabs and scrolls to the target section (instant under reduced motion).
 
 ## Project media
 
+- Sidebar avatar: `images/avatar.jpg` (320×320, ~28 KB). The full-size `images/2avatar_bruce.JPEG` is kept for JSON-LD and the share cards.
 - Featured thumbnails: `images/iskostudio.jpg`, `images/mukhafaceyoga.jpg` (homepage screenshots, 1440×900 viewport at 2× saved as 2000×1250 JPEG q82, cookie banners declined); earlier projects use `images/thumbs/*.jpg`.
 - Lightbox previews for the screen recordings are animated WebP in `images/previews/` (converted from the GIFs in `images/fulls/`, ~157 MB → ~20 MB). PHP and UI/UX still use their original GIFs because those were already small.
 - To convert a new recording: `ffmpeg -i in.gif -vf "fps=8,scale='min(960,iw)':-2:flags=lanczos" -c:v libwebp -lossless 0 -q:v 50 -compression_level 6 -loop 0 -an out.webp`
@@ -146,13 +151,14 @@ const { chromium } = require('playwright');
 
 ```bash
 node -e "
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setViewportSize({ width: 1584, height: 396 });
-  await page.goto('file:///home/user/Portfolio/linkedin-banner.html');
-  await page.waitForTimeout(1500);
+  await page.goto('file:///home/user/Portfolio/linkedin-banner.html', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready); // wait for DM Mono, or it renders in a fallback font
+  await page.waitForTimeout(800);
   await page.screenshot({ path: '/home/user/Portfolio/linkedin-banner.png', clip: { x:0, y:0, width:1584, height:396 } });
   await browser.close();
 })();
